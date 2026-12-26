@@ -1,0 +1,693 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringArrayBounded(arr, maxSize) {
+      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // JobPosting blueprint (supports optional cross-device Featured Boost metadata)
+    function isValidJobPosting(data) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isBoundedString(data.title, 3, 120) &&
+        isBoundedString(data.company, 2, 100) &&
+        data.department in ['Engineering', 'Design', 'Product', 'Data', 'Marketing', 'Operations', 'Finance', 'Sales'] &&
+        isBoundedString(data.location, 2, 120) &&
+        isBoundedString(data.country, 2, 80) &&
+        isBoundedString(data.language, 2, 40) &&
+        isStringArrayBounded(data.skills, 12) &&
+        data.workMode in ['Remote', 'Hybrid', 'On-site'] &&
+        data.employmentType in ['Full-time', 'Part-time', 'Contract', 'Internship'] &&
+        data.experienceLevel in ['Entry', 'Mid', 'Senior', 'Staff', 'Lead'] &&
+        data.salaryMin is number && data.salaryMin >= 0 && data.salaryMin <= 2000000 &&
+        data.salaryMax is number && data.salaryMax >= data.salaryMin && data.salaryMax <= 2000000 &&
+        data.currency in ['USD', 'EUR', 'GBP', 'CAD', 'CHF'] &&
+        isBoundedString(data.summary, 10, 300) &&
+        isBoundedString(data.description, 20, 5000) &&
+        isStringArrayBounded(data.responsibilities, 12) &&
+        isStringArrayBounded(data.qualifications, 12) &&
+        isStringArrayBounded(data.benefits, 10) &&
+        data.status in ['open', 'closed'] &&
+        isBoundedString(data.companyInitials, 1, 3) &&
+        isBoundedString(data.applyUrl, 0, 500) &&
+        (!('listingPlan' in data) || data.listingPlan in ['standard', 'featured', 'success']) &&
+        (!('featured' in data) || data.featured is bool) &&
+        (!('featuredOrderId' in data) || isBoundedString(data.featuredOrderId, 0, 64)) &&
+        (!('featuredReceiptToken' in data) || isBoundedString(data.featuredReceiptToken, 0, 512)) &&
+        (!('featuredUntil' in data) || isBoundedString(data.featuredUntil, 0, 40)) &&
+        (!('featured' in data) || data.featured == false || (
+          'featuredOrderId' in data && isBoundedString(data.featuredOrderId, 6, 64)
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Employer incoming applicant blueprint
+    function isValidIncomingApplicant(data, jobId) {
+      return data.applicantUid is string &&
+        isValidId(data.applicantUid) &&
+        data.jobOwnerId is string &&
+        isValidId(data.jobOwnerId) &&
+        data.jobId is string &&
+        isValidId(data.jobId) &&
+        data.jobId == jobId &&
+        isBoundedString(data.jobTitle, 2, 120) &&
+        isBoundedString(data.applicantName, 1, 100) &&
+        isBoundedString(data.applicantEmail, 3, 160) &&
+        isBoundedString(data.portfolioUrl, 0, 400) &&
+        isBoundedString(data.linkedinUrl, 0, 400) &&
+        isBoundedString(data.coverNote, 0, 2500) &&
+        data.status in ['Applied', 'Screening', 'Interviewing', 'Offer', 'Withdrawn'] &&
+        isBoundedString(data.reviewerNotes, 0, 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // PII-free opt-in public candidate CV summary blueprint
+    function isValidPublicCandidate(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isBoundedString(data.displayName, 1, 100) &&
+        isBoundedString(data.headline, 2, 140) &&
+        isBoundedString(data.country, 0, 80) &&
+        isBoundedString(data.city, 0, 80) &&
+        data.yearsExperience is number && data.yearsExperience >= 0 && data.yearsExperience <= 60 &&
+        isStringArrayBounded(data.languages, 10) &&
+        isStringArrayBounded(data.skills, 20) &&
+        isBoundedString(data.summary, 0, 1200) &&
+        isBoundedString(data.experienceSummary, 0, 2000) &&
+        isBoundedString(data.educationSummary, 0, 1000) &&
+        isBoundedString(data.portfolioUrl, 0, 400) &&
+        data.openToRelocation is bool &&
+        data.discoverable is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    // Fraud report blueprint
+    function isValidJobReport(data) {
+      return data.reporterId is string &&
+        isValidId(data.reporterId) &&
+        data.reporterId == request.auth.uid &&
+        data.jobId is string &&
+        isValidId(data.jobId) &&
+        isBoundedString(data.jobTitle, 0, 120) &&
+        isBoundedString(data.company, 0, 100) &&
+        data.reason in ['Suspected scam', 'Misleading salary', 'Upfront fee requested', 'Expired listing', 'Other'] &&
+        isBoundedString(data.details, 0, 1500) &&
+        data.createdAt is timestamp;
+    }
+
+    // UserProfile blueprint
+    function isValidUserProfile(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isBoundedString(data.displayName, 1, 100) &&
+        isBoundedString(data.email, 0, 160) &&
+        isBoundedString(data.headline, 0, 140) &&
+        isBoundedString(data.location, 0, 120) &&
+        isBoundedString(data.portfolioUrl, 0, 400) &&
+        isBoundedString(data.linkedinUrl, 0, 400) &&
+        isBoundedString(data.resumeUrl, 0, 400) &&
+        isBoundedString(data.bio, 0, 1200) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // SavedJob blueprint
+    function isValidSavedJob(data, userId, jobId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.jobId is string &&
+        isValidId(data.jobId) &&
+        data.jobId == jobId &&
+        isBoundedString(data.jobTitle, 2, 120) &&
+        isBoundedString(data.company, 2, 100) &&
+        isBoundedString(data.location, 0, 120) &&
+        data.workMode in ['Remote', 'Hybrid', 'On-site'] &&
+        isBoundedString(data.salaryDisplay, 0, 80) &&
+        isBoundedString(data.department, 0, 40) &&
+        isBoundedString(data.companyInitials, 0, 3) &&
+        data.createdAt is timestamp;
+    }
+
+    // JobApplication blueprint
+    function isValidApplication(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.jobId is string &&
+        isValidId(data.jobId) &&
+        isBoundedString(data.jobTitle, 2, 120) &&
+        isBoundedString(data.company, 2, 100) &&
+        isBoundedString(data.location, 0, 120) &&
+        data.workMode in ['Remote', 'Hybrid', 'On-site'] &&
+        isBoundedString(data.salaryDisplay, 0, 80) &&
+        isBoundedString(data.applicantName, 1, 100) &&
+        isBoundedString(data.applicantEmail, 3, 160) &&
+        isBoundedString(data.portfolioUrl, 0, 400) &&
+        isBoundedString(data.linkedinUrl, 0, 400) &&
+        isBoundedString(data.coverNote, 0, 2500) &&
+        data.status in ['Applied', 'Screening', 'Interviewing', 'Offer', 'Withdrawn'] &&
+        isBoundedString(data.notes, 0, 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // JobAlert blueprint
+    function isValidJobAlert(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isBoundedString(data.name, 2, 100) &&
+        isBoundedString(data.keyword, 0, 100) &&
+        isBoundedString(data.country, 0, 80) &&
+        isBoundedString(data.language, 0, 40) &&
+        isBoundedString(data.department, 0, 40) &&
+        isBoundedString(data.workMode, 0, 20) &&
+        data.minSalary is number && data.minSalary >= 0 && data.minSalary <= 2000000 &&
+        data.frequency in ['Instant', 'Daily', 'Weekly'] &&
+        data.createdAt is timestamp;
+    }
+
+    // EventRegistration blueprint
+    function isValidEventRegistration(data, userId, eventId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.eventId is string &&
+        isValidId(data.eventId) &&
+        data.eventId == eventId &&
+        isBoundedString(data.eventTitle, 0, 140) &&
+        isBoundedString(data.eventDate, 0, 60) &&
+        isBoundedString(data.eventFormat, 0, 40) &&
+        data.createdAt is timestamp;
+    }
+
+    // Consultation blueprint
+    function isValidConsultation(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.adviserId is string &&
+        isValidId(data.adviserId) &&
+        isBoundedString(data.adviserName, 0, 100) &&
+        isBoundedString(data.country, 0, 80) &&
+        isBoundedString(data.topic, 2, 120) &&
+        isBoundedString(data.preferredDate, 0, 40) &&
+        isBoundedString(data.message, 0, 1500) &&
+        data.status in ['Requested', 'Confirmed', 'Completed'] &&
+        data.createdAt is timestamp;
+    }
+
+    // CommissionAgreement blueprint
+    function isValidCommission(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isBoundedString(data.invoiceNumber, 0, 40) &&
+        data.partyType in ['Candidate', 'Employer'] &&
+        isBoundedString(data.jobTitle, 2, 120) &&
+        isBoundedString(data.company, 2, 100) &&
+        data.annualSalary is number && data.annualSalary >= 0 && data.annualSalary <= 2000000 &&
+        data.ratePercent is number && data.ratePercent >= 0 && data.ratePercent <= 30 &&
+        data.commissionAmount is number && data.commissionAmount >= 0 && data.commissionAmount <= 600000 &&
+        data.currency in ['USD', 'EUR', 'GBP', 'CAD', 'CHF'] &&
+        isBoundedString(data.startDate, 0, 40) &&
+        isBoundedString(data.guaranteeUntil, 0, 40) &&
+        data.status in ['Pending Start', 'Invoiced', 'Paid', 'Guarantee Refunded'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Cross-device Smart Job Match entitlement blueprint
+    function isValidMatchPass(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.tier in ['single', 'monthly'] &&
+        isBoundedString(data.orderId, 4, 64) &&
+        isBoundedString(data.captureId, 0, 64) &&
+        isBoundedString(data.receiptToken, 0, 512) &&
+        data.priceUsd is number && (data.priceUsd == 1 || data.priceUsd == 5) &&
+        data.currency == 'USD' &&
+        data.verificationMode in ['paypal_verified', 'preview_demo'] &&
+        isBoundedString(data.summaryLabel, 0, 200) &&
+        data.status in ['active', 'refunded', 'expired'] &&
+        data.expiresAtMs is number && data.expiresAtMs > 0 && data.expiresAtMs < 4102444800000 &&
+        data.unlockedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Automated Email Notification log blueprint
+    function isValidEmailNotification(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.type in ['job_alert', 'application_confirmation', 'employer_applicant', 'payment_receipt'] &&
+        isBoundedString(data.recipientEmail, 0, 160) &&
+        isBoundedString(data.subject, 2, 160) &&
+        isBoundedString(data.bodyPreview, 0, 1000) &&
+        data.deliveryStatus in ['sent', 'queued_no_provider', 'failed'] &&
+        isBoundedString(data.providerMessageId, 0, 120) &&
+        data.createdAt is timestamp;
+    }
+
+    // Public Job Listings Collection
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId) && (
+        existing().status == 'open' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+
+      allow list: if resource.data.status == 'open' ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(jobId) &&
+        isValidJobPosting(incoming()) &&
+        incoming().keys().hasAll([
+          'ownerId', 'title', 'company', 'department', 'location', 'country', 'language', 'skills',
+          'workMode', 'employmentType', 'experienceLevel', 'salaryMin', 'salaryMax', 'currency',
+          'summary', 'description', 'responsibilities', 'qualifications', 'benefits',
+          'status', 'companyInitials', 'applyUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'title', 'company', 'department', 'location', 'country', 'language', 'skills',
+          'workMode', 'employmentType', 'experienceLevel', 'salaryMin', 'salaryMax', 'currency',
+          'summary', 'description', 'responsibilities', 'qualifications', 'benefits',
+          'status', 'companyInitials', 'applyUrl', 'listingPlan', 'featured',
+          'featuredOrderId', 'featuredReceiptToken', 'featuredUntil', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(jobId) &&
+        isValidJobPosting(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'featured', 'listingPlan', 'featuredOrderId', 'featuredReceiptToken', 'featuredUntil', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'company', 'department', 'location', 'country', 'language', 'skills',
+            'workMode', 'employmentType', 'experienceLevel', 'salaryMin', 'salaryMax',
+            'currency', 'summary', 'description', 'responsibilities', 'qualifications',
+            'benefits', 'companyInitials', 'applyUrl', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(jobId) &&
+        existing().ownerId == request.auth.uid;
+
+      // Employer Incoming Applicants Subcollection (Master Gate checks parent job ownerId)
+      match /applicants/{applicationId} {
+        allow get: if isValidId(jobId) && isValidId(applicationId) && isSignedIn() && (
+          existing().jobOwnerId == request.auth.uid ||
+          existing().applicantUid == request.auth.uid
+        );
+
+        allow list: if isSignedIn() && (
+          resource.data.jobOwnerId == request.auth.uid ||
+          resource.data.applicantUid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(jobId) &&
+          isValidId(applicationId) &&
+          isValidIncomingApplicant(incoming(), jobId) &&
+          incoming().applicantUid == request.auth.uid &&
+          incoming().status == 'Applied' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().keys().hasAll([
+            'applicantUid', 'jobOwnerId', 'jobId', 'jobTitle', 'applicantName', 'applicantEmail',
+            'portfolioUrl', 'linkedinUrl', 'coverNote', 'status', 'reviewerNotes', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'applicantUid', 'jobOwnerId', 'jobId', 'jobTitle', 'applicantName', 'applicantEmail',
+            'portfolioUrl', 'linkedinUrl', 'coverNote', 'status', 'reviewerNotes', 'createdAt', 'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/jobs/$(jobId)) &&
+          get(/databases/$(database)/documents/jobs/$(jobId)).data.ownerId == incoming().jobOwnerId &&
+          get(/databases/$(database)/documents/jobs/$(jobId)).data.status == 'open';
+
+        allow update: if isVerifiedUser() &&
+          isValidId(jobId) &&
+          isValidId(applicationId) &&
+          isValidIncomingApplicant(incoming(), jobId) &&
+          existing().jobOwnerId == request.auth.uid &&
+          incoming().jobOwnerId == existing().jobOwnerId &&
+          incoming().applicantUid == existing().applicantUid &&
+          incoming().jobId == existing().jobId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            (existing().status != 'Withdrawn' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewerNotes', 'updatedAt'])) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['reviewerNotes', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(jobId) &&
+          isValidId(applicationId) &&
+          (existing().jobOwnerId == request.auth.uid || existing().applicantUid == request.auth.uid);
+      }
+    }
+
+    // Opt-in PII-free Public Candidate CV Directory
+    match /publicCandidates/{userId} {
+      allow get: if isValidId(userId) && (
+        existing().discoverable == true ||
+        isOwner(userId)
+      );
+
+      allow list: if resource.data.discoverable == true ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidPublicCandidate(incoming(), userId) &&
+        incoming().updatedAt == request.time &&
+        incoming().keys().hasAll([
+          'ownerId', 'displayName', 'headline', 'country', 'city', 'yearsExperience',
+          'languages', 'skills', 'summary', 'experienceSummary', 'educationSummary',
+          'portfolioUrl', 'openToRelocation', 'discoverable', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'headline', 'country', 'city', 'yearsExperience',
+          'languages', 'skills', 'summary', 'experienceSummary', 'educationSummary',
+          'portfolioUrl', 'openToRelocation', 'discoverable', 'updatedAt'
+        ]);
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidPublicCandidate(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'headline', 'country', 'city', 'yearsExperience',
+          'languages', 'skills', 'summary', 'experienceSummary', 'educationSummary',
+          'portfolioUrl', 'openToRelocation', 'discoverable', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+
+    // Fraud / Scam Job Reports
+    match /jobReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && existing().reporterId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.reporterId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        isValidJobReport(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().keys().hasAll(['reporterId', 'jobId', 'jobTitle', 'company', 'reason', 'details', 'createdAt']) &&
+        incoming().keys().hasOnly(['reporterId', 'jobId', 'jobTitle', 'company', 'reason', 'details', 'createdAt']);
+
+      allow update, delete: if false;
+    }
+
+    // Private User Profile & Personal Subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().keys().hasAll([
+          'ownerId', 'displayName', 'email', 'headline', 'location',
+          'portfolioUrl', 'linkedinUrl', 'resumeUrl', 'bio', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'headline', 'location',
+          'portfolioUrl', 'linkedinUrl', 'resumeUrl', 'bio', 'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'headline', 'location',
+          'portfolioUrl', 'linkedinUrl', 'resumeUrl', 'bio', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      match /savedJobs/{jobId} {
+        allow get: if isValidId(userId) && isValidId(jobId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(jobId) && isOwner(userId) &&
+          isValidSavedJob(incoming(), userId, jobId) &&
+          incoming().createdAt == request.time &&
+          incoming().keys().hasAll([
+            'ownerId', 'jobId', 'jobTitle', 'company', 'location',
+            'workMode', 'salaryDisplay', 'department', 'companyInitials', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'jobId', 'jobTitle', 'company', 'location',
+            'workMode', 'salaryDisplay', 'department', 'companyInitials', 'createdAt'
+          ]);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(jobId) && isOwner(userId);
+      }
+
+      match /applications/{applicationId} {
+        allow get: if isValidId(userId) && isValidId(applicationId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(applicationId) && isOwner(userId) &&
+          isValidApplication(incoming(), userId) &&
+          incoming().status == 'Applied' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().keys().hasAll([
+            'ownerId', 'jobId', 'jobTitle', 'company', 'location', 'workMode',
+            'salaryDisplay', 'applicantName', 'applicantEmail', 'portfolioUrl',
+            'linkedinUrl', 'coverNote', 'status', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'jobId', 'jobTitle', 'company', 'location', 'workMode',
+            'salaryDisplay', 'applicantName', 'applicantEmail', 'portfolioUrl',
+            'linkedinUrl', 'coverNote', 'status', 'notes', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(applicationId) && isOwner(userId) &&
+          isValidApplication(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().jobId == existing().jobId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            (existing().status != 'Withdrawn' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt']) ||
+            (existing().status != 'Withdrawn' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']))
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(applicationId) && isOwner(userId);
+      }
+
+      match /jobAlerts/{alertId} {
+        allow get: if isValidId(userId) && isValidId(alertId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(alertId) && isOwner(userId) &&
+          isValidJobAlert(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().keys().hasAll([
+            'ownerId', 'name', 'keyword', 'country', 'language',
+            'department', 'workMode', 'minSalary', 'frequency', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'name', 'keyword', 'country', 'language',
+            'department', 'workMode', 'minSalary', 'frequency', 'createdAt'
+          ]);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(alertId) && isOwner(userId);
+      }
+
+      match /eventRegistrations/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(eventId) && isOwner(userId) &&
+          isValidEventRegistration(incoming(), userId, eventId) &&
+          incoming().createdAt == request.time &&
+          incoming().keys().hasAll(['ownerId', 'eventId', 'eventTitle', 'eventDate', 'eventFormat', 'createdAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'eventId', 'eventTitle', 'eventDate', 'eventFormat', 'createdAt']);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(eventId) && isOwner(userId);
+      }
+
+      match /consultations/{consultationId} {
+        allow get: if isValidId(userId) && isValidId(consultationId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(consultationId) && isOwner(userId) &&
+          isValidConsultation(incoming(), userId) &&
+          incoming().status == 'Requested' &&
+          incoming().createdAt == request.time &&
+          incoming().keys().hasAll([
+            'ownerId', 'adviserId', 'adviserName', 'country', 'topic',
+            'preferredDate', 'message', 'status', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'adviserId', 'adviserName', 'country', 'topic',
+            'preferredDate', 'message', 'status', 'createdAt'
+          ]);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(consultationId) && isOwner(userId);
+      }
+
+      match /commissions/{commissionId} {
+        allow get: if isValidId(userId) && isValidId(commissionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(commissionId) && isOwner(userId) &&
+          isValidCommission(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().keys().hasAll([
+            'ownerId', 'invoiceNumber', 'partyType', 'jobTitle', 'company',
+            'annualSalary', 'ratePercent', 'commissionAmount', 'currency',
+            'startDate', 'guaranteeUntil', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'invoiceNumber', 'partyType', 'jobTitle', 'company',
+            'annualSalary', 'ratePercent', 'commissionAmount', 'currency',
+            'startDate', 'guaranteeUntil', 'status', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(commissionId) && isOwner(userId) &&
+          isValidCommission(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().invoiceNumber == existing().invoiceNumber &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(commissionId) && isOwner(userId);
+      }
+
+      // Cross-device Smart Job Match Pass Entitlements (owner-isolated, terminal status transitions)
+      match /matchPasses/{passId} {
+        allow get: if isValidId(userId) && isValidId(passId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(passId) && isOwner(userId) &&
+          isValidMatchPass(incoming(), userId) &&
+          incoming().status == 'active' &&
+          incoming().unlockedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().keys().hasAll([
+            'ownerId', 'tier', 'orderId', 'captureId', 'receiptToken', 'priceUsd',
+            'currency', 'verificationMode', 'summaryLabel', 'status', 'expiresAtMs',
+            'unlockedAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'tier', 'orderId', 'captureId', 'receiptToken', 'priceUsd',
+            'currency', 'verificationMode', 'summaryLabel', 'status', 'expiresAtMs',
+            'unlockedAt', 'updatedAt'
+          ]);
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(passId) && isOwner(userId) &&
+          isValidMatchPass(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().orderId == existing().orderId &&
+          incoming().captureId == existing().captureId &&
+          incoming().priceUsd == existing().priceUsd &&
+          incoming().tier == existing().tier &&
+          incoming().expiresAtMs == existing().expiresAtMs &&
+          incoming().unlockedAt == existing().unlockedAt &&
+          incoming().updatedAt == request.time &&
+          existing().status == 'active' &&
+          incoming().status in ['expired', 'refunded'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(passId) && isOwner(userId);
+      }
+
+      // Automated Email Notification Delivery Logs (immutable except delete by owner)
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) && isValidId(notificationId) && isOwner(userId) &&
+          isValidEmailNotification(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().keys().hasAll([
+            'ownerId', 'type', 'recipientEmail', 'subject', 'bodyPreview',
+            'deliveryStatus', 'providerMessageId', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'type', 'recipientEmail', 'subject', 'bodyPreview',
+            'deliveryStatus', 'providerMessageId', 'createdAt'
+          ]);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+      }
+    }
+  }
+}

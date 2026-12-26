@@ -1,0 +1,17 @@
+Options -Indexes
+
+# Protect database files and internal scripts from direct HTTP access
+<FilesMatch "\.(sqlite|sqlite3|db|md|log)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(database|partials)/ - [F,L]
+  RewriteRule ^(config|seed|mailer)\.php$ - [F,L]
+</IfModule>

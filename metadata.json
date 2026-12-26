@@ -1,0 +1,6 @@
+{
+  "name": "Meridian",
+  "description": "A focused job discovery and application tracking platform for discovering open roles, researching hiring companies, tracking applications, and posting openings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,307 @@
+{
+  "entities": {
+    "JobPosting": {
+      "title": "JobPosting",
+      "description": "Public job listing published by an authenticated employer without personal PII, with optional verified Featured Boost metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "company": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "department": { "type": "string", "enum": ["Engineering", "Design", "Product", "Data", "Marketing", "Operations", "Finance", "Sales"] },
+        "location": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "language": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "skills": { "type": "array" },
+        "workMode": { "type": "string", "enum": ["Remote", "Hybrid", "On-site"] },
+        "employmentType": { "type": "string", "enum": ["Full-time", "Part-time", "Contract", "Internship"] },
+        "experienceLevel": { "type": "string", "enum": ["Entry", "Mid", "Senior", "Staff", "Lead"] },
+        "salaryMin": { "type": "number" },
+        "salaryMax": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "CAD", "CHF"] },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "description": { "type": "string", "minLength": 20, "maxLength": 5000 },
+        "responsibilities": { "type": "array" },
+        "qualifications": { "type": "array" },
+        "benefits": { "type": "array" },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "companyInitials": { "type": "string", "minLength": 1, "maxLength": 3 },
+        "applyUrl": { "type": "string", "maxLength": 500 },
+        "listingPlan": { "type": "string", "enum": ["standard", "featured", "success"] },
+        "featured": { "type": "boolean" },
+        "featuredOrderId": { "type": "string", "maxLength": 64 },
+        "featuredReceiptToken": { "type": "string", "maxLength": 512 },
+        "featuredUntil": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "company", "department", "location", "country", "language", "skills",
+        "workMode", "employmentType", "experienceLevel", "salaryMin", "salaryMax", "currency",
+        "summary", "description", "responsibilities", "qualifications", "benefits", "status",
+        "companyInitials", "applyUrl", "createdAt", "updatedAt"
+      ]
+    },
+    "IncomingApplicant": {
+      "title": "IncomingApplicant",
+      "description": "Employer-side incoming application stored beneath the parent job document.",
+      "type": "object",
+      "properties": {
+        "applicantUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "applicantName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "applicantEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "portfolioUrl": { "type": "string", "maxLength": 400 },
+        "linkedinUrl": { "type": "string", "maxLength": 400 },
+        "coverNote": { "type": "string", "maxLength": 2500 },
+        "status": { "type": "string", "enum": ["Applied", "Screening", "Interviewing", "Offer", "Withdrawn"] },
+        "reviewerNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "applicantUid", "jobOwnerId", "jobId", "jobTitle", "applicantName", "applicantEmail",
+        "portfolioUrl", "linkedinUrl", "coverNote", "status", "reviewerNotes", "createdAt", "updatedAt"
+      ]
+    },
+    "PublicCandidate": {
+      "title": "PublicCandidate",
+      "description": "PII-free opt-in candidate CV summary searchable by employers (no email or phone).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "headline": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "country": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "yearsExperience": { "type": "number" },
+        "languages": { "type": "array" },
+        "skills": { "type": "array" },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "experienceSummary": { "type": "string", "maxLength": 2000 },
+        "educationSummary": { "type": "string", "maxLength": 1000 },
+        "portfolioUrl": { "type": "string", "maxLength": 400 },
+        "openToRelocation": { "type": "boolean" },
+        "discoverable": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "displayName", "headline", "country", "city", "yearsExperience",
+        "languages", "skills", "summary", "experienceSummary", "educationSummary",
+        "portfolioUrl", "openToRelocation", "discoverable", "updatedAt"
+      ]
+    },
+    "JobReport": {
+      "title": "JobReport",
+      "description": "Fraud or inaccurate job listing report filed by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobTitle": { "type": "string", "maxLength": 120 },
+        "company": { "type": "string", "maxLength": 100 },
+        "reason": { "type": "string", "enum": ["Suspected scam", "Misleading salary", "Upfront fee requested", "Expired listing", "Other"] },
+        "details": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "jobId", "jobTitle", "company", "reason", "details", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private candidate profile and contact PII accessible strictly to the owning user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 160 },
+        "headline": { "type": "string", "maxLength": 140 },
+        "location": { "type": "string", "maxLength": 120 },
+        "portfolioUrl": { "type": "string", "maxLength": 400 },
+        "linkedinUrl": { "type": "string", "maxLength": 400 },
+        "resumeUrl": { "type": "string", "maxLength": 400 },
+        "bio": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "email", "headline", "location", "portfolioUrl", "linkedinUrl", "resumeUrl", "bio", "createdAt", "updatedAt"]
+    },
+    "SavedJob": {
+      "title": "SavedJob",
+      "description": "Bookmarked job snapshot owned exclusively by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "company": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "location": { "type": "string", "maxLength": 120 },
+        "workMode": { "type": "string", "enum": ["Remote", "Hybrid", "On-site"] },
+        "salaryDisplay": { "type": "string", "maxLength": 80 },
+        "department": { "type": "string", "maxLength": 40 },
+        "companyInitials": { "type": "string", "maxLength": 3 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "jobId", "jobTitle", "company", "location", "workMode", "salaryDisplay", "department", "companyInitials", "createdAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Private job application record and status tracking notes owned by the applicant.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "company": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "location": { "type": "string", "maxLength": 120 },
+        "workMode": { "type": "string", "enum": ["Remote", "Hybrid", "On-site"] },
+        "salaryDisplay": { "type": "string", "maxLength": 80 },
+        "applicantName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "applicantEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "portfolioUrl": { "type": "string", "maxLength": 400 },
+        "linkedinUrl": { "type": "string", "maxLength": 400 },
+        "coverNote": { "type": "string", "maxLength": 2500 },
+        "status": { "type": "string", "enum": ["Applied", "Screening", "Interviewing", "Offer", "Withdrawn"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "jobId", "jobTitle", "company", "location", "workMode", "salaryDisplay", "applicantName", "applicantEmail", "portfolioUrl", "linkedinUrl", "coverNote", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "JobAlert": {
+      "title": "JobAlert",
+      "description": "Saved search criteria used to notify or highlight newly matching jobs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "keyword": { "type": "string", "maxLength": 100 },
+        "country": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "maxLength": 40 },
+        "department": { "type": "string", "maxLength": 40 },
+        "workMode": { "type": "string", "maxLength": 20 },
+        "minSalary": { "type": "number" },
+        "frequency": { "type": "string", "enum": ["Instant", "Daily", "Weekly"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "keyword", "country", "language", "department", "workMode", "minSalary", "frequency", "createdAt"]
+    },
+    "EventRegistration": {
+      "title": "EventRegistration",
+      "description": "User RSVP to an online or onsite EURS recruitment event.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventTitle": { "type": "string", "maxLength": 140 },
+        "eventDate": { "type": "string", "maxLength": 60 },
+        "eventFormat": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "eventId", "eventTitle", "eventDate", "eventFormat", "createdAt"]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Booked consultation request with an EURS mobility adviser.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adviserId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adviserName": { "type": "string", "maxLength": 100 },
+        "country": { "type": "string", "maxLength": 80 },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "preferredDate": { "type": "string", "maxLength": 40 },
+        "message": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["Requested", "Confirmed", "Completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "adviserId", "adviserName", "country", "topic", "preferredDate", "message", "status", "createdAt"]
+    },
+    "CommissionAgreement": {
+      "title": "CommissionAgreement",
+      "description": "Itemized success-based commission agreement and invoice record owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "partyType": { "type": "string", "enum": ["Candidate", "Employer"] },
+        "jobTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "company": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "annualSalary": { "type": "number" },
+        "ratePercent": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "CAD", "CHF"] },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "guaranteeUntil": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["Pending Start", "Invoiced", "Paid", "Guarantee Refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "invoiceNumber", "partyType", "jobTitle", "company", "annualSalary",
+        "ratePercent", "commissionAmount", "currency", "startDate", "guaranteeUntil",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "MatchPassEntitlement": {
+      "title": "MatchPassEntitlement",
+      "description": "Cross-device Smart Job Match pass entitlement synced per authenticated user with HMAC-signed server receipt metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tier": { "type": "string", "enum": ["single", "monthly"] },
+        "orderId": { "type": "string", "maxLength": 64 },
+        "captureId": { "type": "string", "maxLength": 64 },
+        "receiptToken": { "type": "string", "maxLength": 512 },
+        "priceUsd": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "verificationMode": { "type": "string", "enum": ["paypal_verified", "preview_demo"] },
+        "summaryLabel": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["active", "refunded", "expired"] },
+        "expiresAtMs": { "type": "number" },
+        "unlockedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "tier", "orderId", "captureId", "receiptToken", "priceUsd",
+        "currency", "verificationMode", "summaryLabel", "status", "expiresAtMs",
+        "unlockedAt", "updatedAt"
+      ]
+    },
+    "EmailNotificationLog": {
+      "title": "EmailNotificationLog",
+      "description": "Per-user log of automated email notifications sent or queued (alerts, application confirmations, incoming applicant alerts, payment receipts).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["job_alert", "application_confirmation", "employer_applicant", "payment_receipt"] },
+        "recipientEmail": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "bodyPreview": { "type": "string", "maxLength": 1000 },
+        "deliveryStatus": { "type": "string", "enum": ["sent", "queued_no_provider", "failed"] },
+        "providerMessageId": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "type", "recipientEmail", "subject", "bodyPreview",
+        "deliveryStatus", "providerMessageId", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/jobs/{jobId}": { "schema": "JobPosting", "description": "Publicly readable open job listings; mutations restricted to verified listing owner." },
+    "/jobs/{jobId}/applicants/{applicationId}": { "schema": "IncomingApplicant", "description": "Employer ATS inbox beneath parent job; readable/updatable strictly by parent job owner." },
+    "/publicCandidates/{userId}": { "schema": "PublicCandidate", "description": "PII-free opt-in searchable CV directory for employers." },
+    "/jobReports/{reportId}": { "schema": "JobReport", "description": "Fraud and inaccuracy reports submitted by verified users." },
+    "/users/{userId}": { "schema": "UserProfile", "description": "Private candidate profile document strictly isolated to owner." },
+    "/users/{userId}/savedJobs/{jobId}": { "schema": "SavedJob", "description": "Private saved job bookmarks." },
+    "/users/{userId}/applications/{applicationId}": { "schema": "JobApplication", "description": "Private application tracker records." },
+    "/users/{userId}/jobAlerts/{alertId}": { "schema": "JobAlert", "description": "Private saved searches and job alerts." },
+    "/users/{userId}/eventRegistrations/{eventId}": { "schema": "EventRegistration", "description": "Private recruitment event RSVPs." },
+    "/users/{userId}/consultations/{consultationId}": { "schema": "Consultation", "description": "Private adviser consultation bookings." },
+    "/users/{userId}/commissions/{commissionId}": { "schema": "CommissionAgreement", "description": "Private commission agreements and invoice records." },
+    "/users/{userId}/matchPasses/{passId}": { "schema": "MatchPassEntitlement", "description": "Cross-device Smart Job Match pass entitlements tied to verified receipts." },
+    "/users/{userId}/notifications/{notificationId}": { "schema": "EmailNotificationLog", "description": "Private log of automated email notifications and delivery status." }
+  }
+}
